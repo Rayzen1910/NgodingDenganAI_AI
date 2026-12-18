@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
-import { ArrowUpRight, Check, Plus, ShieldCheck } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  FolderKanban,
+  Plus,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 import { hasPermission, requireSession } from "@/lib/session";
 import { CopyPrompt } from "@/components/copy-prompt";
@@ -26,7 +32,31 @@ export default async function AppPage() {
         This is your app. Let’s give it something to do.
       </p>
       <section
-        className="mt-9 rounded-2xl border border-dashed bg-card px-6 py-10 sm:px-10"
+        className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card px-5 py-4 shadow-sm"
+        aria-labelledby="projects-entry"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-muted">
+            <FolderKanban className="size-5 text-primary" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="projects-entry" className="font-semibold">
+              Ruang kerja proyek
+            </h2>
+            <p className="mt-0.5 text-sm leading-6 text-muted-foreground">
+              Kelola proyek, PRD, roadmap, dan task untuk AI coding agent.
+            </p>
+          </div>
+        </div>
+        <Button asChild>
+          <Link href="/projects">
+            Buka Proyek
+            <ArrowUpRight aria-hidden="true" />
+          </Link>
+        </Button>
+      </section>
+      <section
+        className="mt-6 rounded-2xl border border-dashed bg-card px-6 py-10 sm:px-10"
         aria-labelledby="blank-canvas"
       >
         <div className="mb-6 flex size-12 items-center justify-center rounded-xl border bg-muted">
