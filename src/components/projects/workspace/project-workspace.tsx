@@ -12,6 +12,7 @@ import {
   Download,
   FileText,
   Info,
+  LayoutGrid,
   Loader2,
   Map,
   Palette,
@@ -19,7 +20,6 @@ import {
   Rocket,
   Sparkles,
   TriangleAlert,
-  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,6 +29,10 @@ import { PrdTab } from "@/components/projects/workspace/prd-tab";
 import { RoadmapTab } from "@/components/projects/workspace/roadmap-tab";
 import { TasksKanban } from "@/components/projects/workspace/tasks-kanban";
 import { HandoffDialog } from "@/components/projects/workspace/handoff-dialog";
+import {
+  WorkspaceOverview,
+  type WorkspaceOverviewTab,
+} from "@/components/workspace-overview";
 import {
   buildHandoffPrompt,
   slugify,
@@ -52,7 +56,9 @@ import {
 } from "@/lib/project-types";
 import { cn } from "@/lib/utils";
 
-type WorkspaceTab = "prd" | "roadmap" | "tasks";
+type WorkspaceTab = "ringkasan" | "prd" | "roadmap" | "tasks";
+type MobilePane = "chat" | "artifacts";
+const USER_COLLAPSE_LIMIT = 260;
 
 export function ProjectWorkspace({
   projectId,
@@ -68,9 +74,12 @@ export function ProjectWorkspace({
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("prd");
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("ringkasan");
+  const [mobilePane, setMobilePane] = useState<MobilePane>("chat");
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
+  const [expandedMessageIds, setExpandedMessageIds] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const [draft, setDraft] = useState("");
   const [aiMissing, setAiMissing] = useState(false);
@@ -101,7 +110,6 @@ export function ProjectWorkspace({
         data.prdDocuments[0] ??
         null;
       setSelectedVersion(current ? current.version : null);
-      setPanelOpen(data.prdDocuments.length > 0);
     } catch (err) {
       if (
         err instanceof ApiClientError &&
@@ -127,7 +135,6 @@ export function ProjectWorkspace({
           data.prdDocuments[0] ??
           null;
         setSelectedVersion(current ? current.version : null);
-        setPanelOpen(data.prdDocuments.length > 0);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -185,8 +192,8 @@ export function ProjectWorkspace({
         });
         if (result.prdDocument) {
           setSelectedVersion(result.prdDocument.version);
-          setActiveTab("prd");
-          setPanelOpen(true);
+          setActiveTab("ringkasan");
+          setMobilePane("artifacts");
           setTaskNotice(null);
         }
         await refresh();
@@ -242,13 +249,24 @@ export function ProjectWorkspace({
     }
   }
 
-  function handleTogglePanelTab(tab: WorkspaceTab) {
-    if (panelOpen && activeTab === tab) {
-      setPanelOpen(false);
+  function handleToggleMessageExpand(messageId: string) {
+    setExpandedMessageIds((current) => {
+      const next = new Set(current);
+      if (next.has(messageId)) {
+        next.delete(messageId);
+      } else {
+        next.add(messageId);
+      }
+      return next;
+    });
+  }
+
+  function handleOverviewSelectTab(tab: WorkspaceOverviewTab) {
+    if (tab === "design") {
+      router.push(`/projects/${projectId}/design`);
       return;
     }
     setActiveTab(tab);
-    setPanelOpen(true);
   }
 
   async function handleGenerateTasks() {
@@ -269,7 +287,7 @@ export function ProjectWorkspace({
           : current,
       );
       setActiveTab("roadmap");
-      setPanelOpen(true);
+      setMobilePane("artifacts");
       setTaskNotice(
         `${result.tasks.length} task berhasil dibuat dan dikelompokkan per fase.`,
       );
@@ -461,10 +479,204 @@ export function ProjectWorkspace({
     URL.revokeObjectURL(url);
   }
 
+  const chatThreadContent = (
+    <>
+      {aiMissing && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-5 text-amber-100"
+        >
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            <strong className="font-semibold">Fitur AI belum aktif.</strong>{" "}
+            Tambahkan <code className="font-mono">OPENROUTER_API_KEY</code> di{" "}
+            <code className="font-mono">.env.local</code>, lalu muat ulang
+            server.
+          </span>
+        </div>
+      )}
+
+      {chatError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs leading-5 text-destructive"
+        >
+          <TriangleAlert
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{chatError}</span>
+        </div>
+      )}
+
+      {refreshError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100"
+        >
+          <span>{refreshError}</span>
+          <Button variant="outline" size="xs" onClick={() => void refresh()}>
+            <RefreshCw aria-hidden="true" />
+            Muat ulang
+          </Button>
+        </div>
+      )}
+
+      {messages.length === 0 && !chatPending ? (
+        <div className="my-auto py-16 text-center">
+          <p className="text-lg font-medium text-foreground">Mulai obrolan</p>
+          {project.rawIdea ? (
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+              {project.rawIdea}
+            </p>
+          ) : (
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+              Ceritakan idemu di bawah untuk mulai menyusun PRD, roadmap, dan
+              tasks.
+            </p>
+          )}
+        </div>
+      ) : (
+        messages.map((message, index) => {
+          if (message.role === "system") {
+            return (
+              <p
+                key={message.id}
+                className="text-center text-xs leading-5 text-muted-foreground"
+              >
+                {message.content}
+              </p>
+            );
+          }
+          const isUser = message.role === "user";
+          const questions = isUser
+            ? null
+            : asQuestionsPayload(message.qnaPayload);
+
+          if (isUser) {
+            const shouldCollapse = message.content.length > USER_COLLAPSE_LIMIT;
+            const isExpanded = expandedMessageIds.has(message.id);
+            const displayText =
+              shouldCollapse && !isExpanded
+                ? `${message.content.slice(0, USER_COLLAPSE_LIMIT).trimEnd()}…`
+                : message.content;
+
+            return (
+              <div key={message.id} className="flex justify-end">
+                <div className="max-w-[88%] rounded-2xl bg-secondary px-4 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap text-foreground">
+                  <p>{displayText}</p>
+                  {shouldCollapse && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleMessageExpand(message.id)}
+                      className="mt-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      {isExpanded ? "Ringkas" : "Tampilkan semua"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div key={message.id} className="flex flex-col items-start gap-2">
+              <div className="w-full text-foreground">
+                <Markdown
+                  content={message.content}
+                  className="text-[15px] leading-7"
+                />
+              </div>
+              {questions && questions.questions.length > 0 && (
+                <div className="w-full">
+                  <QnaCard
+                    payload={questions}
+                    active={isQuestionsActive(index)}
+                    sending={chatPending}
+                    onSubmit={(answers) => runChat({ answers })}
+                  />
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  void handleCopyMessage(message.id, message.content)
+                }
+                aria-label="Salin teks"
+                title="Salin teks"
+                className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              >
+                {copiedMessageId === message.id ? (
+                  <Check className="size-3.5 text-primary" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          );
+        })
+      )}
+
+      {chatPending && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          <span>Sedang berpikir…</span>
+        </div>
+      )}
+      <div ref={scrollEndRef} />
+    </>
+  );
+
+  const composerForm = (
+    <form
+      onSubmit={handleSend}
+      className={cn(
+        "flex w-full items-end gap-2 rounded-3xl border border-border bg-card px-4 py-2.5 shadow-sm",
+        !hasPrd && "mx-auto max-w-3xl",
+      )}
+    >
+      <label htmlFor="chat-composer" className="sr-only">
+        Tulis pesan
+      </label>
+      <Textarea
+        id="chat-composer"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing
+          ) {
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }
+        }}
+        rows={1}
+        maxLength={8000}
+        placeholder="Ceritakan idemu lebih jauh atau tanya sesuatu..."
+        className="max-h-40 min-h-[2.5rem] flex-1 resize-none border-0 bg-transparent px-1 py-2 text-sm shadow-none focus-visible:ring-0"
+      />
+      <Button
+        type="submit"
+        size="icon"
+        disabled={chatPending || !draft.trim()}
+        aria-label="Kirim pesan"
+        className="size-9 shrink-0 rounded-full"
+      >
+        {chatPending ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <ArrowUp className="size-4" aria-hidden="true" />
+        )}
+      </Button>
+    </form>
+  );
+
   return (
-    <div className="-my-12 flex min-h-[calc(100vh-5rem)] flex-col sm:-my-16">
+    <div className="-my-12 flex h-[calc(100vh-3.5rem)] flex-col sm:-my-16">
       {/* Slim 1-row header */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 backdrop-blur">
+      <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-2 backdrop-blur sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href="/"
@@ -473,384 +685,241 @@ export function ProjectWorkspace({
           >
             <Sparkles className="size-4" aria-hidden="true" />
           </Link>
+          <span className="text-border" aria-hidden="true">
+            |
+          </span>
           <h1 className="truncate text-sm font-medium text-foreground sm:text-base">
             {project.title?.trim() || "Obrolan Baru"}
           </h1>
         </div>
 
-        <nav
-          aria-label="Panel proyek"
-          className="flex shrink-0 items-center gap-1"
-        >
+        {hasPrd && (
           <Button
             type="button"
-            variant={panelOpen && activeTab === "prd" ? "secondary" : "ghost"}
+            variant="outline"
             size="xs"
-            onClick={() => handleTogglePanelTab("prd")}
+            onClick={handleDownloadPrd}
+            disabled={!selectedPrd}
+            className="shrink-0"
           >
-            <FileText className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">PRD</span>
-            {activePrd && (
-              <span className="text-[10px] text-muted-foreground">
-                v{activePrd.version}
-              </span>
-            )}
+            <Download className="size-3.5" aria-hidden="true" />
+            <span>Unduh</span>
           </Button>
-          <Button
-            type="button"
-            variant={
-              panelOpen && activeTab === "roadmap" ? "secondary" : "ghost"
-            }
-            size="xs"
-            onClick={() => handleTogglePanelTab("roadmap")}
-          >
-            <Map className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Roadmap</span>
-          </Button>
-          <Button
-            type="button"
-            variant={panelOpen && activeTab === "tasks" ? "secondary" : "ghost"}
-            size="xs"
-            onClick={() => handleTogglePanelTab("tasks")}
-          >
-            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Tasks</span>
-            {tasks.length > 0 && (
-              <span className="text-[10px] text-muted-foreground">
-                {tasks.length - incompleteCount}/{tasks.length}
-              </span>
-            )}
-          </Button>
-          <Button variant="ghost" size="xs" asChild>
-            <Link href={`/projects/${projectId}/design`}>
-              <Palette className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Desain</span>
-            </Link>
-          </Button>
-        </nav>
+        )}
       </header>
 
-      <div className="flex flex-1 gap-6">
-        {/* Centered single-column chat thread */}
+      {!hasPrd ? (
+        /* Centered single-column chat (no PRD yet) */
         <section
           aria-label="Obrolan proyek"
-          className="flex min-w-0 flex-1 flex-col"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-1 py-6 pb-8">
-            {aiMissing && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-5 text-amber-100"
-              >
-                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>
-                  <strong className="font-semibold">Fitur AI belum aktif.</strong>{" "}
-                  Tambahkan <code className="font-mono">OPENROUTER_API_KEY</code>{" "}
-                  di <code className="font-mono">.env.local</code>, lalu muat
-                  ulang server.
-                </span>
-              </div>
-            )}
-
-            {chatError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs leading-5 text-destructive"
-              >
-                <TriangleAlert
-                  className="mt-0.5 size-4 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>{chatError}</span>
-              </div>
-            )}
-
-            {refreshError && (
-              <div
-                role="alert"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100"
-              >
-                <span>{refreshError}</span>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => void refresh()}
-                >
-                  <RefreshCw aria-hidden="true" />
-                  Muat ulang
-                </Button>
-              </div>
-            )}
-
-            {messages.length === 0 && !chatPending ? (
-              <div className="my-auto py-16 text-center">
-                <p className="text-lg font-medium text-foreground">
-                  Mulai obrolan
-                </p>
-                {project.rawIdea ? (
-                  <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                    {project.rawIdea}
-                  </p>
-                ) : (
-                  <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                    Ceritakan idemu di bawah untuk mulai menyusun PRD, roadmap,
-                    dan tasks.
-                  </p>
-                )}
-              </div>
-            ) : (
-              messages.map((message, index) => {
-                if (message.role === "system") {
-                  return (
-                    <p
-                      key={message.id}
-                      className="text-center text-xs leading-5 text-muted-foreground"
-                    >
-                      {message.content}
-                    </p>
-                  );
-                }
-                const isUser = message.role === "user";
-                const questions = isUser
-                  ? null
-                  : asQuestionsPayload(message.qnaPayload);
-
-                if (isUser) {
-                  return (
-                    <div key={message.id} className="flex justify-end">
-                      <div className="max-w-[85%] rounded-2xl bg-secondary px-4 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap text-foreground">
-                        {message.content}
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div key={message.id} className="flex flex-col items-start gap-2">
-                    <div className="w-full text-foreground">
-                      <Markdown
-                        content={message.content}
-                        className="text-[15px] leading-7"
-                      />
-                    </div>
-                    {questions && questions.questions.length > 0 && (
-                      <div className="w-full">
-                        <QnaCard
-                          payload={questions}
-                          active={isQuestionsActive(index)}
-                          sending={chatPending}
-                          onSubmit={(answers) => runChat({ answers })}
-                        />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleCopyMessage(message.id, message.content)
-                      }
-                      aria-label="Salin teks"
-                      title="Salin teks"
-                      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                    >
-                      {copiedMessageId === message.id ? (
-                        <Check className="size-3.5 text-primary" aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-3.5" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                );
-              })
-            )}
-
-            {chatPending && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>Sedang berpikir…</span>
-              </div>
-            )}
-            <div ref={scrollEndRef} />
+          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-3 py-6 pb-8">
+            {chatThreadContent}
           </div>
-
-          {/* Sticky bottom composer */}
-          <div className="sticky bottom-0 z-10 bg-background/95 pt-2 pb-5 backdrop-blur">
-            <form
-              onSubmit={handleSend}
-              className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-3xl border border-border bg-card px-4 py-2.5 shadow-sm"
-            >
-              <label htmlFor="chat-composer" className="sr-only">
-                Tulis pesan
-              </label>
-              <Textarea
-                id="chat-composer"
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    !event.shiftKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-                rows={1}
-                maxLength={8000}
-                placeholder="Ceritakan idemu lebih jauh atau tanya sesuatu..."
-                className="max-h-40 min-h-[2.5rem] flex-1 resize-none border-0 bg-transparent px-1 py-2 text-sm shadow-none focus-visible:ring-0"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={chatPending || !draft.trim()}
-                aria-label="Kirim pesan"
-                className="size-9 shrink-0 rounded-full"
-              >
-                {chatPending ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <ArrowUp className="size-4" aria-hidden="true" />
-                )}
-              </Button>
-            </form>
+          <div className="sticky bottom-0 z-10 bg-background/95 px-3 pt-2 pb-5 backdrop-blur">
+            {composerForm}
           </div>
         </section>
-
-        {/* Toggleable right drawer/panel */}
-        {panelOpen && (
-          <aside
-            aria-label="Panel PRD, Roadmap, dan Tasks"
-            className={cn(
-              "fixed inset-y-0 right-0 z-30 flex w-full max-w-md flex-col border-l border-border bg-background shadow-xl",
-              "lg:sticky lg:top-14 lg:z-0 lg:h-[calc(100vh-3.5rem)] lg:w-[440px] lg:max-w-none lg:shrink-0 lg:shadow-none",
-            )}
+      ) : (
+        /* Split 2-pane workspace (PRD exists) */
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Mobile pane switcher */}
+          <div
+            role="tablist"
+            aria-label="Tampilan workspace"
+            className="flex shrink-0 items-center gap-1 border-b border-border bg-background px-3 py-2 lg:hidden"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant={activeTab === "prd" ? "secondary" : "ghost"}
-                  size="xs"
-                  onClick={() => setActiveTab("prd")}
-                >
-                  <FileText className="size-3.5" aria-hidden="true" />
-                  PRD
-                </Button>
-                <Button
-                  type="button"
-                  variant={activeTab === "roadmap" ? "secondary" : "ghost"}
-                  size="xs"
-                  onClick={() => setActiveTab("roadmap")}
-                >
-                  <Map className="size-3.5" aria-hidden="true" />
-                  Roadmap
-                </Button>
-                <Button
-                  type="button"
-                  variant={activeTab === "tasks" ? "secondary" : "ghost"}
-                  size="xs"
-                  onClick={() => setActiveTab("tasks")}
-                >
-                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                  Tasks
-                </Button>
+            <Button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === "chat"}
+              variant={mobilePane === "chat" ? "secondary" : "ghost"}
+              size="xs"
+              className="flex-1"
+              onClick={() => setMobilePane("chat")}
+            >
+              Chat
+            </Button>
+            <Button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === "artifacts"}
+              variant={mobilePane === "artifacts" ? "secondary" : "ghost"}
+              size="xs"
+              className="flex-1"
+              onClick={() => setMobilePane("artifacts")}
+            >
+              Hasil
+            </Button>
+          </div>
+
+          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(320px,36%)_1fr]">
+            {/* Left pane: chat */}
+            <section
+              aria-label="Obrolan proyek"
+              className={cn(
+                "min-h-0 flex-col border-border lg:flex lg:border-r",
+                mobilePane === "chat" ? "flex" : "hidden",
+              )}
+            >
+              <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 py-5">
+                {chatThreadContent}
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => setPanelOpen(false)}
-                aria-label="Tutup panel"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </Button>
-            </div>
+              <div className="shrink-0 border-t border-border/60 bg-background px-3 py-3">
+                {composerForm}
+              </div>
+            </section>
 
-            <div className="flex flex-wrap gap-1.5 border-b border-border px-4 py-2.5">
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() => void handleGenerateTasks()}
-                disabled={generatingTasks || !hasPrd}
-              >
-                {generatingTasks ? (
-                  <Loader2 className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Sparkles aria-hidden="true" />
+            {/* Right pane: tabbed Bento artifacts */}
+            <aside
+              aria-label="Panel hasil proyek"
+              className={cn(
+                "min-h-0 flex-col bg-background lg:flex",
+                mobilePane === "artifacts" ? "flex" : "hidden",
+              )}
+            >
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                <nav
+                  aria-label="Tab artefak"
+                  className="flex items-center gap-1 overflow-x-auto"
+                >
+                  <Button
+                    type="button"
+                    variant={activeTab === "ringkasan" ? "secondary" : "ghost"}
+                    size="xs"
+                    onClick={() => setActiveTab("ringkasan")}
+                  >
+                    <LayoutGrid className="size-3.5" aria-hidden="true" />
+                    Ringkasan
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={activeTab === "prd" ? "secondary" : "ghost"}
+                    size="xs"
+                    onClick={() => setActiveTab("prd")}
+                  >
+                    <FileText className="size-3.5" aria-hidden="true" />
+                    PRD
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={activeTab === "roadmap" ? "secondary" : "ghost"}
+                    size="xs"
+                    onClick={() => setActiveTab("roadmap")}
+                  >
+                    <Map className="size-3.5" aria-hidden="true" />
+                    Roadmap
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={activeTab === "tasks" ? "secondary" : "ghost"}
+                    size="xs"
+                    onClick={() => setActiveTab("tasks")}
+                  >
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                    Task
+                  </Button>
+                  <Button variant="ghost" size="xs" asChild>
+                    <Link href={`/projects/${projectId}/design`}>
+                      <Palette className="size-3.5" aria-hidden="true" />
+                      Desain
+                    </Link>
+                  </Button>
+                </nav>
+
+                <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+                  {activeTab !== "ringkasan" && (
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => void handleGenerateTasks()}
+                      disabled={generatingTasks || !hasPrd}
+                    >
+                      {generatingTasks ? (
+                        <Loader2 className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Sparkles aria-hidden="true" />
+                      )}
+                      {generatingTasks ? "Menyusun…" : "Generate Tasks"}
+                    </Button>
+                  )}
+                  <Button
+                    size="xs"
+                    onClick={() => setHandoffOpen(true)}
+                    disabled={!activePrd}
+                  >
+                    <Rocket aria-hidden="true" />
+                    Implementasi
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                {taskNotice && (
+                  <div
+                    role="status"
+                    className="mb-3 flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100"
+                  >
+                    <CheckCircle2
+                      className="mt-0.5 size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{taskNotice}</span>
+                  </div>
                 )}
-                {generatingTasks ? "Menyusun…" : "Generate Tasks"}
-              </Button>
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={handleDownloadPrd}
-                disabled={!selectedPrd}
-              >
-                <Download aria-hidden="true" />
-                PRD.md
-              </Button>
-              <Button
-                size="xs"
-                onClick={() => setHandoffOpen(true)}
-                disabled={!activePrd}
-              >
-                <Rocket aria-hidden="true" />
-                Implementasi
-              </Button>
-            </div>
+                {taskError && (
+                  <div
+                    role="alert"
+                    className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                  >
+                    <TriangleAlert
+                      className="mt-0.5 size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{taskError}</span>
+                  </div>
+                )}
 
-            <div className="flex-1 overflow-y-auto p-4">
-              {taskNotice && (
-                <div
-                  role="status"
-                  className="mb-3 flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100"
-                >
-                  <CheckCircle2
-                    className="mt-0.5 size-3.5 shrink-0"
-                    aria-hidden="true"
+                {activeTab === "ringkasan" && (
+                  <WorkspaceOverview
+                    projectTitle={project.title?.trim() || "Proyek Baru"}
+                    prdContent={activePrd?.markdown ?? null}
+                    prdVersion={activePrd?.version ?? 1}
+                    tasks={tasks}
+                    designCount={0}
+                    onSelectTab={handleOverviewSelectTab}
                   />
-                  <span>{taskNotice}</span>
-                </div>
-              )}
-              {taskError && (
-                <div
-                  role="alert"
-                  className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                >
-                  <TriangleAlert
-                    className="mt-0.5 size-3.5 shrink-0"
-                    aria-hidden="true"
+                )}
+
+                {activeTab === "prd" && (
+                  <PrdTab
+                    prdDocuments={prdDocuments}
+                    selected={selectedPrd}
+                    onSelectVersion={(version) => setSelectedVersion(version)}
+                    onGeneratePrd={() =>
+                      void runChat({ action: "generate_prd" })
+                    }
+                    generating={chatPending}
                   />
-                  <span>{taskError}</span>
-                </div>
-              )}
+                )}
 
-              {activeTab === "prd" && (
-                <PrdTab
-                  prdDocuments={prdDocuments}
-                  selected={selectedPrd}
-                  onSelectVersion={(version) => setSelectedVersion(version)}
-                  onGeneratePrd={() => void runChat({ action: "generate_prd" })}
-                  generating={chatPending}
-                />
-              )}
+                {activeTab === "roadmap" && <RoadmapTab tasks={tasks} />}
 
-              {activeTab === "roadmap" && <RoadmapTab tasks={tasks} />}
-
-              {activeTab === "tasks" && (
-                <TasksKanban
-                  tasks={tasks}
-                  pendingIds={pendingTaskIds}
-                  onStatusChange={(task, status) =>
-                    void handleStatusChange(task, status)
-                  }
-                />
-              )}
-            </div>
-          </aside>
-        )}
-      </div>
+                {activeTab === "tasks" && (
+                  <TasksKanban
+                    tasks={tasks}
+                    pendingIds={pendingTaskIds}
+                    onStatusChange={(task, status) =>
+                      void handleStatusChange(task, status)
+                    }
+                  />
+                )}
+              </div>
+            </aside>
+          </div>
+        </div>
+      )}
 
       <HandoffDialog
         open={handoffOpen}
