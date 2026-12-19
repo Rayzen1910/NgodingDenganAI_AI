@@ -96,6 +96,7 @@ export function ProjectWorkspace({
   const [handoffOpen, setHandoffOpen] = useState(false);
 
   const [designCount, setDesignCount] = useState(0);
+  const [designsLoaded, setDesignsLoaded] = useState(false);
   const [generatingDesign, setGeneratingDesign] = useState(false);
   const [designError, setDesignError] = useState<string | null>(null);
 
@@ -167,6 +168,9 @@ export function ProjectWorkspace({
       })
       .catch(() => {
         // Non-blocking: ignore initial design count fetch errors.
+      })
+      .finally(() => {
+        if (!cancelled) setDesignsLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -289,7 +293,7 @@ export function ProjectWorkspace({
 
   const triggerAutoDesign = useCallback(
     async (projectTitle: string) => {
-      if (autoDesignStartedRef.current || generatingDesign) return;
+      if (generatingDesign) return;
       autoDesignStartedRef.current = true;
       setGeneratingDesign(true);
       setDesignError(null);
@@ -309,17 +313,82 @@ export function ProjectWorkspace({
           },
         );
         if (!res.ok) {
-          throw new Error("DESIGN_FAILED");
+          let message = `HTTP ${res.status}`;
+          try {
+            const payload = (await res.json()) as {
+              error?: string | { message?: string };
+              message?: string;
+            };
+            if (typeof payload?.error === "string" && payload.error.trim()) {
+              message = payload.error.trim();
+            } else if (
+              typeof payload?.error === "object" &&
+              payload.error?.message?.trim()
+            ) {
+              message = payload.error.message.trim();
+            } else if (
+              typeof payload?.message === "string" &&
+              payload.message.trim()
+            ) {
+              message = payload.message.trim();
+            }
+          } catch {
+            // Keep HTTP status fallback.
+          }
+          setDesignError(message);
+          return;
+        }
+        try {
+          const listRes = await fetch(
+            `/api/projects/${encodeURIComponent(projectId)}/designs`,
+            { cache: "no-store", credentials: "same-origin" },
+          );
+          if (listRes.ok) {
+            const listJson = (await listRes.json()) as { data?: unknown[] };
+            if (Array.isArray(listJson?.data)) {
+              setDesignCount(listJson.data.length);
+              return;
+            }
+          }
+        } catch {
+          // Fall back to optimistic increment below.
         }
         setDesignCount((prev) => Math.max(prev, 1));
-      } catch {
-        setDesignError("Buka tab Desain untuk coba lagi");
+      } catch (err) {
+        setDesignError(
+          errorMessage(err, "Gagal membuat desain awal. Coba lagi."),
+        );
       } finally {
         setGeneratingDesign(false);
       }
     },
     [generatingDesign, projectId],
   );
+
+  // One-shot auto-design for existing projects that already have PRD + tasks but 0 designs.
+  useEffect(() => {
+    if (loading || !project || !designsLoaded) return;
+    if (autoDesignStartedRef.current) return;
+    const hasPrdReady = project.prdDocuments.length > 0;
+    if (
+      hasPrdReady &&
+      project.tasks.length > 0 &&
+      designCount === 0 &&
+      !generatingDesign &&
+      !designError
+    ) {
+      autoDesignStartedRef.current = true;
+      void triggerAutoDesign(project.title?.trim() || "Proyek Baru");
+    }
+  }, [
+    loading,
+    project,
+    designsLoaded,
+    designCount,
+    generatingDesign,
+    designError,
+    triggerAutoDesign,
+  ]);
 
   async function handleGenerateTasks() {
     if (generatingTasks) return;
@@ -961,20 +1030,55 @@ export function ProjectWorkspace({
                 )}
                 {designError && !generatingDesign && (
                   <div
-                    role="status"
-                    className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
+                    role="alert"
+                    className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
                   >
-                    <span>
-                      Desain awal gagal dibuat.{" "}
-                      <Link
-                        href={`/projects/${projectId}/design`}
-                        className="font-medium underline underline-offset-2 hover:text-amber-50"
-                      >
-                        {designError}
-                      </Link>
+                    <span className="flex items-center gap-2">
+                      <TriangleAlert
+                        className="size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Desain awal gagal dibuat: {designError}</span>
                     </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() =>
+                        void triggerAutoDesign(
+                          project.title?.trim() || "Proyek Baru",
+                        )
+                      }
+                    >
+                      <RefreshCw className="size-3" aria-hidden="true" />
+                      Coba lagi
+                    </Button>
                   </div>
                 )}
+                {!generatingDesign &&
+                  !designError &&
+                  designsLoaded &&
+                  designCount === 0 && (
+                    <div
+                      role="status"
+                      className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground"
+                    >
+                      <span>Belum ada desain (0 halaman).</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() =>
+                          void triggerAutoDesign(
+                            project.title?.trim() || "Proyek Baru",
+                          )
+                        }
+                      >
+                        <Palette className="size-3" aria-hidden="true" />
+                        Buat Desain
+                      </Button>
+                    </div>
+                  )}
                 {activeTab === "ringkasan" && (
                   <WorkspaceOverview
                     projectTitle={project.title?.trim() || "Proyek Baru"}
