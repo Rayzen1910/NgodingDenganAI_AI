@@ -31,37 +31,43 @@
 }
 
 :root {
+  color-scheme: dark;
   --radius: 0.75rem;
-  --background: #fafafa;
-  --foreground: #191919;
-  --card: #ffffff;
-  --card-foreground: #191919;
-  --primary: #bb371e;
-  --primary-foreground: #ffffff;
-  --secondary: #f0f0ef;
-  --muted: #f4f4f3;
-  --muted-foreground: #656561;
-  --border: #e4e4e1;
-  --destructive: #b91c1c;
+  --background: #131314;
+  --foreground: #e3e3e3;
+  --card: #1e1f20;
+  --card-foreground: #e3e3e3;
+  --primary: #8ab4f8;
+  --primary-foreground: #062e6f;
+  --secondary: #282a2c;
+  --muted: #282a2c;
+  --muted-foreground: #9aa0a6;
+  --border: #333537;
+  --destructive: #f28b82;
 }
 
 .dark {
-  --background: #161616;
-  --foreground: #f5f5f4;
-  --card: #202020;
-  --card-foreground: #f5f5f4;
-  --primary: #fb846b;
-  --primary-foreground: #29100a;
-  --secondary: #2d2d2b;
-  --muted: #252525;
-  --muted-foreground: #b0b0aa;
-  --border: #3b3b37;
-  --destructive: #ff8a8a;
+  color-scheme: dark;
+  --background: #131314;
+  --foreground: #e3e3e3;
+  --card: #1e1f20;
+  --card-foreground: #e3e3e3;
+  --primary: #8ab4f8;
+  --primary-foreground: #062e6f;
+  --secondary: #282a2c;
+  --muted: #282a2c;
+  --muted-foreground: #9aa0a6;
+  --border: #333537;
+  --destructive: #f28b82;
 }
 
 @layer base {
   * {
     @apply border-border;
+  }
+  html,
+  body {
+    color-scheme: dark;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -78,6 +84,6 @@
     cursor: pointer;
   }
   ::selection {
-    background: #bb371e22;
+    background: #8ab4f833;
   }
 }
