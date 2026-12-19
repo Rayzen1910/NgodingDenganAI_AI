@@ -26,7 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Markdown } from "@/components/projects/workspace/markdown";
 import { QnaCard } from "@/components/projects/workspace/qna-card";
 import { PrdTab } from "@/components/projects/workspace/prd-tab";
-import { RoadmapTab } from "@/components/projects/workspace/roadmap-tab";
+import { RoadmapCanvas } from "@/components/roadmap-canvas";
 import { TasksKanban } from "@/components/projects/workspace/tasks-kanban";
 import { HandoffDialog } from "@/components/projects/workspace/handoff-dialog";
 import {
@@ -904,7 +904,15 @@ export function ProjectWorkspace({
                   />
                 )}
 
-                {activeTab === "roadmap" && <RoadmapTab tasks={tasks} />}
+                {activeTab === "roadmap" && (
+                  <div className="h-full min-h-[540px]">
+                    <RoadmapCanvas
+                      projectTitle={project.title?.trim() || "Proyek Baru"}
+                      tasks={tasks}
+                      onOpenTasks={() => setActiveTab("tasks")}
+                    />
+                  </div>
+                )}
 
                 {activeTab === "tasks" && (
                   <TasksKanban

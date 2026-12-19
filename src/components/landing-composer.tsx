@@ -21,9 +21,6 @@ import { cn } from "@/lib/utils";
 
 type Mode = "chat" | "design";
 
-const SAMPLE_PROMPT =
-  "Buatkan aplikasi manajemen tugas tim dengan papan Kanban, prioritas, tenggat waktu, dan ringkasan progres harian.";
-
 const STARTER_IDEAS = [
   {
     title: "Aplikasi Kasir Laundry",
@@ -218,14 +215,13 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleSelectIdea(SAMPLE_PROMPT)}
+            <Link
+              href="/contoh"
               className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border bg-muted/60 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <Sparkles className="size-3" aria-hidden="true" />
-              Contoh ide
-            </button>
+              Contoh hasil
+            </Link>
           </div>
 
           <div className="rounded-xl rounded-tl-none border border-border bg-card p-3 shadow-xs transition-colors focus-within:border-ring sm:p-4">
