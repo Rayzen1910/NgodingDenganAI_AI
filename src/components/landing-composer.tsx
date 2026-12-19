@@ -8,6 +8,7 @@ import {
   CalendarDays,
   FolderKanban,
   History,
+  Loader2,
   MessageSquare,
   Package,
   Palette,
@@ -87,20 +88,23 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [mode, setMode] = useState<Mode>("chat");
   const [prompt, setPrompt] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const trimmed = prompt.trim();
-  const isDisabled = !trimmed;
+  const isDisabled = !trimmed || isSubmitting;
   const modeCopy = MODE_COPY[mode];
   const dashboardHref = signedIn ? "/projects" : "/sign-in";
 
   function handleSelectIdea(ideaPrompt: string) {
     setPrompt(ideaPrompt);
+    setError(null);
     textareaRef.current?.focus();
   }
 
-  function handleSubmit(e?: React.FormEvent) {
+  async function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!trimmed) return;
+    if (!trimmed || isSubmitting) return;
 
     if (!signedIn) {
       try {
@@ -113,10 +117,40 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
       return;
     }
 
-    const params = new URLSearchParams();
-    params.set("mode", mode);
-    params.set("prompt", trimmed);
-    router.push(`/projects?${params.toString()}`);
+    setError(null);
+    setIsSubmitting(true);
+
+    const title = trimmed.length > 50 ? `${trimmed.slice(0, 50).trim()}...` : trimmed;
+
+    try {
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, rawIdea: trimmed }),
+      });
+
+      if (!res.ok) {
+        setError("Gagal membuat proyek. Coba lagi sebentar.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const payload = (await res.json()) as { data?: { id?: string } };
+      const id = payload.data?.id;
+
+      if (!id) {
+        setError("Gagal membuat proyek. Coba lagi sebentar.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      router.push(
+        `/projects/${id}?mode=${mode}&prompt=${encodeURIComponent(trimmed)}`,
+      );
+    } catch {
+      setError("Koneksi bermasalah. Gagal membuat proyek.");
+      setIsSubmitting(false);
+    }
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -202,7 +236,10 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
               ref={textareaRef}
               id="landing-prompt"
               value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
+              onChange={(e) => {
+                setPrompt(e.target.value);
+                if (error) setError(null);
+              }}
               onKeyDown={handleKeyDown}
               rows={4}
               placeholder={modeCopy.placeholder}
@@ -219,6 +256,7 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
                 type="submit"
                 disabled={isDisabled}
                 aria-label="Kirim prompt"
+                aria-busy={isSubmitting}
                 className={cn(
                   "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   isDisabled
@@ -226,10 +264,22 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
                     : "bg-primary text-primary-foreground hover:opacity-90",
                 )}
               >
-                <ArrowUp className="size-4" aria-hidden="true" />
+                {isSubmitting ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ArrowUp className="size-4" aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
+          {error && (
+            <p
+              role="alert"
+              className="mt-2 px-1 text-xs text-destructive sm:text-sm"
+            >
+              {error}
+            </p>
+          )}
         </form>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground sm:text-sm">
