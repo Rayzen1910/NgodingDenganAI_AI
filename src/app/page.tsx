@@ -59,24 +59,43 @@ export default async function Home() {
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-muted-foreground sm:px-8">
           <span>© NgodingDenganAI</span>
           <nav className="flex items-center gap-4">
-            <Link
-              href="/sign-in"
-              className="transition-colors hover:text-foreground"
-            >
-              Masuk
-            </Link>
-            <Link
-              href="/sign-up"
-              className="transition-colors hover:text-foreground"
-            >
-              Daftar
-            </Link>
-            <Link
-              href="/projects"
-              className="transition-colors hover:text-foreground"
-            >
-              Mulai Proyek
-            </Link>
+            {signedIn ? (
+              <>
+                <Link
+                  href="/projects"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Dashboard Proyek
+                </Link>
+                <Link
+                  href="/contoh"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Contoh hasil
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Masuk
+                </Link>
+                <Link
+                  href="/sign-up"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Daftar
+                </Link>
+                <Link
+                  href="/projects"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Mulai Proyek
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       </footer>

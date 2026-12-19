@@ -196,7 +196,7 @@ async function requestSingleTargetJson(
           ...headers,
         },
         body: JSON.stringify(requestBody),
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(25_000),
       });
     } catch (error) {
       const name = error instanceof Error ? error.name : "UnknownError";

@@ -30,7 +30,7 @@ export default function RootLayout({
             href="#main-content"
             className="sr-only z-50 rounded-md bg-foreground p-3 text-background focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
           >
-            Skip to content
+            Lewati ke konten utama
           </a>
           {children}
         </Providers>

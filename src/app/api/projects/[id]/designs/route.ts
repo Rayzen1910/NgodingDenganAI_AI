@@ -7,6 +7,7 @@ import {
 import { projectIdSchema } from "@/validators/projects";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
 
 const createDesignSchema = z.object({

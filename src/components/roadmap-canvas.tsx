@@ -248,7 +248,7 @@ export function RoadmapCanvas({ projectTitle, tasks, onOpenTasks }: RoadmapCanva
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className={`relative h-full min-h-[420px] w-full select-none overflow-hidden rounded-2xl border border-[#333537] bg-[#131314] ${
+      className={`relative flex h-full min-h-[540px] w-full flex-1 select-none overflow-hidden rounded-2xl border border-[#333537] bg-[#131314] ${
         isDragging ? "cursor-grabbing" : "cursor-grab"
       }`}
       style={{

@@ -13,6 +13,12 @@ export const auth = betterAuth({
   appName: siteConfig.name,
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
+  trustedOrigins: [
+    env.BETTER_AUTH_URL,
+    "https://ngodingdenganai.vercel.app",
+    "https://ngoding-dengan-ai-ai.vercel.app",
+    "http://localhost:3001",
+  ].filter(Boolean),
   database: drizzleAdapter(db, { provider: "pg", schema }),
   advanced: { cookiePrefix: `ngodingpakeai-${siteConfig.id}` },
   emailAndPassword: {

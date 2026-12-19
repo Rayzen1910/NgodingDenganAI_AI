@@ -75,8 +75,9 @@ function extractPrdSnippet(prdContent: string | null): string {
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/^#{1,6}\s+/gm, "")
-    .replace(/[*_~>-]+/g, " ")
+    .replace(/[*_~]+/g, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\s+([,.;:!?])/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
 

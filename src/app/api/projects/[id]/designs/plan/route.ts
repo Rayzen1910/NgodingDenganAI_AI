@@ -3,6 +3,7 @@ import { planDesignScreensFromPrd } from "@/services/design.service";
 import { projectIdSchema } from "@/validators/projects";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
 
 export function POST(request: Request, context: Context) {

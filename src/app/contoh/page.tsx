@@ -476,7 +476,7 @@ export default function ContohPage() {
             )}
 
             {activeTab === "roadmap" && (
-              <div className="h-[540px] min-h-[420px] w-full">
+              <div className="flex h-full min-h-[540px] flex-1 flex-col">
                 <RoadmapCanvas
                   projectTitle={SAMPLE_PROJECT.title}
                   tasks={SAMPLE_PROJECT.tasks}

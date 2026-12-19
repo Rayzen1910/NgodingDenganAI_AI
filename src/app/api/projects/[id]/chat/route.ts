@@ -3,6 +3,7 @@ import { sendChatMessage } from "@/services/chat.service";
 import { chatRequestSchema, projectIdSchema } from "@/validators/projects";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
 
 export function POST(request: Request, context: Context) {

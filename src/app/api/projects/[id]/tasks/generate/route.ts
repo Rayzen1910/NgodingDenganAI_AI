@@ -6,6 +6,7 @@ import {
 } from "@/validators/projects";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
 
 async function readOptionalBody(request: Request) {
