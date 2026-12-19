@@ -6,11 +6,13 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   ArrowRight,
+  Check,
   Download,
   FileText,
   KanbanSquare,
   LayoutGrid,
   LayoutTemplate,
+  List,
   MessageSquare,
   Route,
   Sparkles,
@@ -66,6 +68,37 @@ const PRIORITY_STYLE: Record<SampleTask["priority"], string> = {
   low: "border-[#333537] bg-[#131314] text-[#9AA0A6]",
 };
 
+const PRIORITY_LABEL: Record<SampleTask["priority"], string> = {
+  high: "Tinggi",
+  medium: "Sedang",
+  low: "Rendah",
+};
+
+const PRIORITY_RANK: Record<SampleTask["priority"], number> = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
+
+const STATUS_LABEL: Record<SampleTaskStatus, string> = {
+  todo: "Belum mulai",
+  in_progress: "Dikerjakan",
+  done: "Selesai",
+};
+
+type TaskViewMode = "kanban" | "list";
+type TaskSortMode = "phase" | "priority" | "title";
+
+function getPhaseShortLabel(phase: string): string {
+  const match = phase.match(/^Fase\s+\d+/);
+  return match ? match[0] : phase;
+}
+
+function getPhaseRank(phase: string): number {
+  const match = phase.match(/^Fase\s+(\d+)/);
+  return match ? Number(match[1]) : 99;
+}
+
 function slugifyHeading(text: string): string {
   return text
     .toLowerCase()
@@ -102,15 +135,53 @@ export default function ContohPage() {
   const [activeTab, setActiveTab] = React.useState<ResultTab>("overview");
   const [mobilePane, setMobilePane] = React.useState<MobilePane>("result");
   const [phaseFilter, setPhaseFilter] = React.useState<string>("all");
+  const [taskView, setTaskView] = React.useState<TaskViewMode>("kanban");
+  const [featureFilter, setFeatureFilter] = React.useState<string>("all");
+  const [sortMode, setSortMode] = React.useState<TaskSortMode>("phase");
+  const [tasks, setTasks] = React.useState<SampleTask[]>(() =>
+    SAMPLE_PROJECT.tasks.map((task) => ({ ...task })),
+  );
+  const [selectedTaskIds, setSelectedTaskIds] = React.useState<Set<string>>(
+    () => new Set(),
+  );
 
   const toc = React.useMemo(() => extractToc(SAMPLE_PROJECT.prdContent), []);
 
+  const featureOptions = React.useMemo(() => {
+    const unique = new Set<string>();
+    for (const task of tasks) unique.add(task.feature);
+    return Array.from(unique);
+  }, [tasks]);
+
   const filteredTasks = React.useMemo(() => {
-    if (phaseFilter === "all") return SAMPLE_PROJECT.tasks;
-    return SAMPLE_PROJECT.tasks.filter((task) =>
-      task.phase.startsWith(phaseFilter),
-    );
-  }, [phaseFilter]);
+    const list = tasks.filter((task) => {
+      if (phaseFilter !== "all" && !task.phase.startsWith(phaseFilter)) {
+        return false;
+      }
+      if (featureFilter !== "all" && task.feature !== featureFilter) {
+        return false;
+      }
+      return true;
+    });
+
+    const sorted = [...list];
+    if (sortMode === "phase") {
+      sorted.sort(
+        (a, b) =>
+          getPhaseRank(a.phase) - getPhaseRank(b.phase) ||
+          a.id.localeCompare(b.id),
+      );
+    } else if (sortMode === "priority") {
+      sorted.sort(
+        (a, b) =>
+          PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
+          getPhaseRank(a.phase) - getPhaseRank(b.phase),
+      );
+    } else {
+      sorted.sort((a, b) => a.title.localeCompare(b.title, "id"));
+    }
+    return sorted;
+  }, [tasks, phaseFilter, featureFilter, sortMode]);
 
   const doneCount = React.useMemo(
     () => filteredTasks.filter((t) => t.status === "done").length,
@@ -120,6 +191,35 @@ export default function ContohPage() {
     filteredTasks.length > 0
       ? Math.round((doneCount / filteredTasks.length) * 100)
       : 0;
+
+  const visibleSelectedCount = React.useMemo(
+    () => filteredTasks.filter((t) => selectedTaskIds.has(t.id)).length,
+    [filteredTasks, selectedTaskIds],
+  );
+  const allVisibleSelected =
+    filteredTasks.length > 0 && visibleSelectedCount === filteredTasks.length;
+
+  function handleToggleTaskDone(taskId: string) {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === taskId
+          ? { ...task, status: task.status === "done" ? "todo" : "done" }
+          : task,
+      ),
+    );
+  }
+
+  function handleToggleBulkSelect() {
+    setSelectedTaskIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const task of filteredTasks) next.delete(task.id);
+      } else {
+        for (const task of filteredTasks) next.add(task.id);
+      }
+      return next;
+    });
+  }
 
   function handleDownloadPrd() {
     const blob = new Blob([SAMPLE_PROJECT.prdContent], {
@@ -387,6 +487,7 @@ export default function ContohPage() {
 
             {activeTab === "tasks" && (
               <div className="space-y-4">
+                {/* Phase pills + progress bar */}
                 <div className="flex flex-col gap-3 rounded-xl border border-[#333537] bg-[#1E1F20] p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {PHASE_FILTERS.map((phase) => {
@@ -412,7 +513,7 @@ export default function ContohPage() {
                   <div className="flex min-w-[180px] items-center gap-2.5">
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#282A2C]">
                       <div
-                        className="h-full rounded-full bg-[#8AB4F8] transition-all"
+                        className="h-full rounded-full bg-[#8AB4F8] transition-all duration-300"
                         style={{ width: `${progressPercent}%` }}
                       />
                     </div>
@@ -422,43 +523,246 @@ export default function ContohPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                  {KANBAN_COLUMNS.map((col) => {
-                    const colTasks = filteredTasks.filter(
-                      (t) => t.status === col.status,
-                    );
-                    return (
-                      <div
-                        key={col.status}
-                        className="flex flex-col rounded-xl border border-[#333537] bg-[#1E1F20] p-3"
+                {/* Toolbar row */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#333537] bg-[#1E1F20] px-3 py-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-lg border border-[#333537] bg-[#131314] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setTaskView("kanban")}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                          taskView === "kanban"
+                            ? "bg-[#282A2C] text-[#8AB4F8]"
+                            : "text-[#9AA0A6] hover:text-[#E3E3E3]",
+                        )}
                       >
-                        <div className="mb-3 flex items-center justify-between px-1">
-                          <span className="flex items-center gap-2 text-xs font-semibold text-[#E3E3E3]">
-                            <span
-                              className={cn(
-                                "h-2 w-2 rounded-full",
-                                col.dotClass,
-                              )}
-                            />
-                            {col.label}
-                          </span>
-                          <span className="rounded-full bg-[#282A2C] px-2 py-0.5 text-[11px] font-medium text-[#9AA0A6]">
-                            {colTasks.length}
-                          </span>
-                        </div>
+                        <KanbanSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                        Papan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTaskView("list")}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                          taskView === "list"
+                            ? "bg-[#282A2C] text-[#8AB4F8]"
+                            : "text-[#9AA0A6] hover:text-[#E3E3E3]",
+                        )}
+                      >
+                        <List className="h-3.5 w-3.5" aria-hidden="true" />
+                        Daftar
+                      </button>
+                    </div>
 
-                        <div className="space-y-2">
-                          {colTasks.map((task) => (
+                    <select
+                      aria-label="Filter fitur"
+                      value={featureFilter}
+                      onChange={(e) => setFeatureFilter(e.target.value)}
+                      className="h-8 rounded-lg border border-[#333537] bg-[#131314] px-2.5 text-xs text-[#E3E3E3] outline-none transition-colors hover:border-[#8AB4F8]/50 focus:border-[#8AB4F8]"
+                    >
+                      <option value="all">Semua fitur</option>
+                      {featureOptions.map((feature) => (
+                        <option key={feature} value={feature}>
+                          {feature}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      aria-label="Urutkan task"
+                      value={sortMode}
+                      onChange={(e) =>
+                        setSortMode(e.target.value as TaskSortMode)
+                      }
+                      className="h-8 rounded-lg border border-[#333537] bg-[#131314] px-2.5 text-xs text-[#E3E3E3] outline-none transition-colors hover:border-[#8AB4F8]/50 focus:border-[#8AB4F8]"
+                    >
+                      <option value="phase">Urutan Fase</option>
+                      <option value="priority">Prioritas</option>
+                      <option value="title">Judul</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleBulkSelect}
+                    disabled={filteredTasks.length === 0}
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-50",
+                      allVisibleSelected
+                        ? "border-[#8AB4F8]/60 bg-[#8AB4F8]/15 text-[#8AB4F8]"
+                        : "border-[#333537] bg-[#131314] text-[#9AA0A6] hover:text-[#E3E3E3]",
+                    )}
+                  >
+                    <span>{allVisibleSelected ? "Batal pilih" : "Pilih semua"}</span>
+                    {visibleSelectedCount > 0 && (
+                      <span className="rounded-full bg-[#282A2C] px-1.5 py-0.5 text-[10px] text-[#E3E3E3]">
+                        {visibleSelectedCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                {taskView === "kanban" ? (
+                  <div className="flex gap-4 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-x-visible md:pb-0">
+                    {KANBAN_COLUMNS.map((col) => {
+                      const colTasks = filteredTasks.filter(
+                        (t) => t.status === col.status,
+                      );
+                      return (
+                        <div
+                          key={col.status}
+                          className="flex min-w-[270px] flex-1 flex-col rounded-xl border border-[#333537] bg-[#1E1F20] p-3 md:min-w-0"
+                        >
+                          <div className="mb-3 flex items-center justify-between px-1">
+                            <span className="flex items-center gap-2 text-xs font-semibold text-[#E3E3E3]">
+                              <span
+                                className={cn(
+                                  "h-2 w-2 rounded-full",
+                                  col.dotClass,
+                                )}
+                              />
+                              {col.label}
+                            </span>
+                            <span className="rounded-full bg-[#282A2C] px-2 py-0.5 text-[11px] font-medium text-[#9AA0A6]">
+                              {colTasks.length}
+                            </span>
+                          </div>
+
+                          <div className="space-y-2">
+                            {colTasks.map((task) => {
+                              const isDone = task.status === "done";
+                              const isSelected = selectedTaskIds.has(task.id);
+                              return (
+                                <div
+                                  key={task.id}
+                                  className={cn(
+                                    "rounded-lg border bg-[#131314] p-3 transition-colors",
+                                    isSelected
+                                      ? "border-[#8AB4F8]/60"
+                                      : "border-[#333537]",
+                                  )}
+                                >
+                                  <div className="flex items-start gap-2.5">
+                                    <button
+                                      type="button"
+                                      role="checkbox"
+                                      aria-checked={isDone}
+                                      aria-label={`Tandai "${task.title}" ${isDone ? "belum selesai" : "selesai"}`}
+                                      onClick={() => handleToggleTaskDone(task.id)}
+                                      className={cn(
+                                        "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                        isDone
+                                          ? "border-[#8AB4F8] bg-[#8AB4F8] text-[#131314]"
+                                          : "border-[#333537] bg-[#1E1F20] hover:border-[#8AB4F8]/70",
+                                      )}
+                                    >
+                                      {isDone && (
+                                        <Check className="h-3 w-3" aria-hidden="true" />
+                                      )}
+                                    </button>
+                                    <p
+                                      className={cn(
+                                        "text-xs font-medium leading-snug",
+                                        isDone
+                                          ? "text-[#9AA0A6] line-through"
+                                          : "text-[#E3E3E3]",
+                                      )}
+                                    >
+                                      {task.title}
+                                    </p>
+                                  </div>
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-6">
+                                    <span className="truncate rounded-md border border-[#333537] bg-[#1E1F20] px-1.5 py-0.5 text-[10px] text-[#9AA0A6]">
+                                      {task.feature}
+                                    </span>
+                                    <span className="rounded-md border border-[#333537] bg-[#282A2C] px-1.5 py-0.5 text-[10px] text-[#E3E3E3]">
+                                      {getPhaseShortLabel(task.phase)}
+                                    </span>
+                                    <span className="rounded-md border border-[#333537] bg-[#131314] px-1.5 py-0.5 text-[10px] text-[#9AA0A6]">
+                                      {STATUS_LABEL[task.status]}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                                        PRIORITY_STYLE[task.priority],
+                                      )}
+                                    >
+                                      {PRIORITY_LABEL[task.priority]}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                            {colTasks.length === 0 && (
+                              <p className="rounded-lg border border-dashed border-[#333537] px-3 py-6 text-center text-xs text-[#9AA0A6]">
+                                Kosong
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-[#333537] bg-[#1E1F20]">
+                    {filteredTasks.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-xs text-[#9AA0A6]">
+                        Kosong
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[#333537]">
+                        {filteredTasks.map((task) => {
+                          const isDone = task.status === "done";
+                          const isSelected = selectedTaskIds.has(task.id);
+                          return (
                             <div
                               key={task.id}
-                              className="rounded-lg border border-[#333537] bg-[#131314] p-3"
+                              className={cn(
+                                "flex flex-col gap-2 px-3.5 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between",
+                                isSelected
+                                  ? "bg-[#282A2C]/60"
+                                  : "hover:bg-[#282A2C]/35",
+                              )}
                             >
-                              <p className="text-xs font-medium leading-snug text-[#E3E3E3]">
-                                {task.title}
-                              </p>
-                              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
-                                <span className="truncate text-[10px] text-[#9AA0A6]">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <button
+                                  type="button"
+                                  role="checkbox"
+                                  aria-checked={isDone}
+                                  aria-label={`Tandai "${task.title}" ${isDone ? "belum selesai" : "selesai"}`}
+                                  onClick={() => handleToggleTaskDone(task.id)}
+                                  className={cn(
+                                    "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                                    isDone
+                                      ? "border-[#8AB4F8] bg-[#8AB4F8] text-[#131314]"
+                                      : "border-[#333537] bg-[#131314] hover:border-[#8AB4F8]/70",
+                                  )}
+                                >
+                                  {isDone && (
+                                    <Check className="h-3 w-3" aria-hidden="true" />
+                                  )}
+                                </button>
+                                <span
+                                  className={cn(
+                                    "truncate text-xs font-medium",
+                                    isDone
+                                      ? "text-[#9AA0A6] line-through"
+                                      : "text-[#E3E3E3]",
+                                  )}
+                                >
+                                  {task.title}
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-0">
+                                <span className="rounded-md border border-[#333537] bg-[#131314] px-1.5 py-0.5 text-[10px] text-[#9AA0A6]">
                                   {task.feature}
+                                </span>
+                                <span className="rounded-md border border-[#333537] bg-[#282A2C] px-1.5 py-0.5 text-[10px] text-[#E3E3E3]">
+                                  {getPhaseShortLabel(task.phase)}
+                                </span>
+                                <span className="rounded-md border border-[#333537] bg-[#131314] px-1.5 py-0.5 text-[10px] text-[#9AA0A6]">
+                                  {STATUS_LABEL[task.status]}
                                 </span>
                                 <span
                                   className={cn(
@@ -466,21 +770,16 @@ export default function ContohPage() {
                                     PRIORITY_STYLE[task.priority],
                                   )}
                                 >
-                                  {task.priority}
+                                  {PRIORITY_LABEL[task.priority]}
                                 </span>
                               </div>
                             </div>
-                          ))}
-                          {colTasks.length === 0 && (
-                            <p className="rounded-lg border border-dashed border-[#333537] px-3 py-4 text-center text-xs text-[#9AA0A6]">
-                              Tidak ada task
-                            </p>
-                          )}
-                        </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
