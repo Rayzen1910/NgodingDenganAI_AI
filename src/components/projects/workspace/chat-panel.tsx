@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { QnaCard } from "@/components/projects/workspace/qna-card";
+import { AI_MODELS, type AiModelId } from "@/lib/ai-models";
 import {
   asQuestionsPayload,
   type ChatRequest,
@@ -25,12 +26,16 @@ export function ChatPanel({
   aiMissing,
   pending,
   error,
+  selectedModel,
+  onSelectModel,
   onRunChat,
 }: {
   project: ProjectDetail;
   aiMissing: boolean;
   pending: boolean;
   error: string | null;
+  selectedModel: AiModelId;
+  onSelectModel: (model: AiModelId) => void;
   onRunChat: (input: ChatRequest) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState("");
@@ -179,7 +184,7 @@ export function ChatPanel({
                 </div>
                 {!isUser && message.modelUsed && (
                   <span className="mt-1 px-1 text-[11px] text-muted-foreground">
-                    {message.modelUsed}
+                    via {message.modelUsed}
                   </span>
                 )}
                 {questions && questions.questions.length > 0 && (
@@ -230,23 +235,45 @@ export function ChatPanel({
           placeholder="Tulis pesan, jawaban, atau revisi PRD… (mis. ganti database jadi PostgreSQL)"
           className="max-h-40 min-h-[60px] resize-y bg-background"
         />
-        <div className="mt-2 flex items-center justify-between gap-3">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <span className="hidden text-[11px] text-muted-foreground sm:block">
             Enter untuk kirim · Shift+Enter baris baru
           </span>
-          <Button
-            type="submit"
-            size="sm"
-            className="ml-auto"
-            disabled={pending || !draft.trim()}
-          >
-            {pending ? (
-              <Loader2 className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Send aria-hidden="true" />
-            )}
-            Kirim
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            <label htmlFor="chat-model-select" className="sr-only">
+              Pilih model AI
+            </label>
+            <select
+              id="chat-model-select"
+              value={selectedModel}
+              onChange={(event) =>
+                onSelectModel(event.target.value as AiModelId)
+              }
+              disabled={pending}
+              aria-label="Pilih model AI"
+              className="h-8 max-w-[180px] truncate rounded-md border bg-background px-2 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {AI_MODELS.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.id === "auto"
+                    ? model.label
+                    : `${model.label} (${model.badge})`}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={pending || !draft.trim()}
+            >
+              {pending ? (
+                <Loader2 className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Send aria-hidden="true" />
+              )}
+              Kirim
+            </Button>
+          </div>
         </div>
       </form>
     </section>

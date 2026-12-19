@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { prdDocuments, projects, projectTasks } from "@/db/schema";
 import { ApiError } from "@/lib/api";
+import type { AiModelId } from "@/lib/ai-models";
 import type { UpdateTaskInput } from "@/validators/projects";
 import {
   findOwnedProject,
@@ -24,12 +25,9 @@ const tasksAiSchema = z.object({
 });
 
 function normalizeTaskData(data: unknown): unknown {
-  if (
-    !data ||
-    typeof data !== "object" ||
-    Array.isArray(data) ||
-    "tasks" in data
-  ) {
+  // Some free models return a bare array of tasks instead of { tasks: [...] }.
+  if (Array.isArray(data)) return { tasks: data };
+  if (!data || typeof data !== "object" || "tasks" in data) {
     return data;
   }
   const phases = (data as { phases?: unknown }).phases;
@@ -54,7 +52,11 @@ function normalizeTaskData(data: unknown): unknown {
   return { tasks: flattened };
 }
 
-export async function generateTasks(userId: string, projectId: string) {
+export async function generateTasks(
+  userId: string,
+  projectId: string,
+  model?: AiModelId,
+) {
   const project = await findOwnedProject(userId, projectId);
   if (!project) throw new ApiError(404, "NOT_FOUND", "Project not found.");
 
@@ -78,7 +80,7 @@ export async function generateTasks(userId: string, projectId: string) {
     );
   }
 
-  const { data } = await requestOpenRouterJson([
+  const { data, modelUsed } = await requestOpenRouterJson([
     {
       role: "system",
       content:
@@ -88,21 +90,26 @@ export async function generateTasks(userId: string, projectId: string) {
       role: "user",
       content: `Project title: ${project.title}\nTech stack: ${project.techStack.join(", ") || "(not specified)"}\n\nActive PRD:\n${currentPrd.markdown}`,
     },
-  ]);
+  ], { model });
 
   const result = tasksAiSchema.safeParse(normalizeTaskData(data));
   if (!result.success) {
+    console.error("[tasks] AI response failed schema validation", {
+      model: modelUsed,
+      issues: result.error.issues.slice(0, 8).map((issue) => ({
+        path: issue.path.join(".") || "(root)",
+        message: issue.message,
+      })),
+    });
     throw new ApiError(
-      500,
-      "AI_PROVIDER_ERROR",
-      "The AI provider returned an unexpected format. Try again.",
+      502,
+      "AI_RESPONSE_INVALID",
+      `The model "${modelUsed}" returned tasks in an unexpected format. Try again, or set OPENROUTER_MODEL to a stronger model.`,
     );
   }
 
   const saved = await db.transaction(async (tx) => {
-    await tx
-      .delete(projectTasks)
-      .where(eq(projectTasks.projectId, projectId));
+    await tx.delete(projectTasks).where(eq(projectTasks.projectId, projectId));
 
     const inserted = await tx
       .insert(projectTasks)

@@ -1,5 +1,6 @@
 // Shared response shapes used by client components. No server-only imports.
 
+import type { AiModelId } from "@/lib/ai-models";
 export type ProjectStage = "clarify" | "prd" | "tasks" | "ready";
 export type TaskStatus = "todo" | "in_progress" | "done";
 export type MessageRole = "user" | "assistant" | "system";
@@ -79,6 +80,7 @@ export type ChatRequest = {
   message?: string;
   answers?: Record<string, string | string[]>;
   action?: "generate_prd" | "revise_prd";
+  model?: AiModelId;
 };
 
 export type ChatResult = {

@@ -8,3 +8,4 @@ export * from "./projects";
 export * from "./project-messages";
 export * from "./prd-documents";
 export * from "./project-tasks";
+export * from "./design-pages";

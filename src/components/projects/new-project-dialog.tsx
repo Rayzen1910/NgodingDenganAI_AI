@@ -47,6 +47,8 @@ export function NewProjectDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const aiAutoStack = techStack.length === 0;
+
   function reset() {
     setTitle("");
     setRawIdea("");
@@ -166,6 +168,23 @@ export function NewProjectDialog({
           <div className="grid gap-2">
             <Label>Tech stack</Label>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Pilihan tech stack">
+              <button
+                type="button"
+                onClick={() => {
+                  setTechStack([]);
+                  setError(null);
+                }}
+                aria-pressed={aiAutoStack}
+                disabled={submitting}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50",
+                  aiAutoStack
+                    ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                    : "border-dashed border-primary/50 bg-primary/5 text-primary hover:bg-primary/10",
+                )}
+              >
+                ✨ Biar AI yang pilih
+              </button>
               {TECH_PRESETS.map((tech) => {
                 const selected = techStack.includes(tech);
                 return (

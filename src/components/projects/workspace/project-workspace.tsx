@@ -9,6 +9,7 @@ import {
   FileText,
   Loader2,
   Map,
+  Palette,
   RefreshCw,
   Rocket,
   Sparkles,
@@ -26,6 +27,7 @@ import {
   buildHandoffPrompt,
   slugify,
 } from "@/components/projects/workspace/handoff";
+import { AUTO_MODEL_ID, type AiModelId } from "@/lib/ai-models";
 import {
   ApiClientError,
   errorMessage,
@@ -54,6 +56,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
 
   const [aiMissing, setAiMissing] = useState(false);
+  const [selectedModel, setSelectedModel] = useState<AiModelId>(AUTO_MODEL_ID);
   const [chatPending, setChatPending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
 
@@ -153,7 +156,10 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       setChatPending(true);
       setChatError(null);
       try {
-        const result = await sendChatMessage(projectId, input);
+        const result = await sendChatMessage(projectId, {
+          ...input,
+          model: input.model ?? selectedModel,
+        });
         if (result.prdDocument) {
           setSelectedVersion(result.prdDocument.version);
           setActiveTab("prd");
@@ -172,7 +178,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
         setChatPending(false);
       }
     },
-    [chatPending, projectId, refresh],
+    [chatPending, projectId, refresh, selectedModel],
   );
 
   async function handleGenerateTasks() {
@@ -181,7 +187,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
     setTaskNotice(null);
     setTaskError(null);
     try {
-      const result = await generateProjectTasks(projectId);
+      const result = await generateProjectTasks(projectId, selectedModel);
       setProject((current) =>
         current
           ? {
@@ -437,6 +443,17 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
             Download PRD.md
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            asChild
+            title="Buka Design Studio untuk merancang UI"
+          >
+            <Link href={`/projects/${projectId}/design`}>
+              <Palette aria-hidden="true" />
+              Design Studio
+            </Link>
+          </Button>
+          <Button
             size="sm"
             onClick={() => setHandoffOpen(true)}
             disabled={!activePrd}
@@ -494,6 +511,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           aiMissing={aiMissing}
           pending={chatPending}
           error={chatError}
+          selectedModel={selectedModel}
+          onSelectModel={setSelectedModel}
           onRunChat={runChat}
         />
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aiModelIdSchema } from "@/lib/ai-models";
 
 export const projectIdSchema = z.string().uuid();
 export const taskIdSchema = z.string().uuid();
@@ -42,6 +43,7 @@ export const chatRequestSchema = z
     message: z.string().trim().max(8000).optional(),
     answers: qnaAnswersSchema.optional(),
     action: z.enum(["generate_prd", "revise_prd"]).optional(),
+    model: aiModelIdSchema.optional(),
   })
   .strict()
   .refine(
@@ -51,6 +53,12 @@ export const chatRequestSchema = z
       value.action !== undefined,
     "Provide a message, answers, or an action.",
   );
+
+export const generateTasksRequestSchema = z
+  .object({
+    model: aiModelIdSchema.optional(),
+  })
+  .strict();
 
 export const qnaOptionSchema = z.object({
   id: z.string().trim().min(1).max(80),

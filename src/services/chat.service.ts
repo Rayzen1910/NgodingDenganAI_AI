@@ -44,13 +44,25 @@ const prdAiSchema = z.object({
   assistantMessage: z.string().trim().max(4000).optional(),
 });
 
-function parseAiResult<T>(schema: z.ZodType<T>, data: unknown): T {
+function parseAiResult<T>(
+  schema: z.ZodType<T>,
+  data: unknown,
+  modelUsed: string,
+): T {
   const result = schema.safeParse(data);
   if (!result.success) {
+    // Only field paths and messages are logged; never the API key or the prompt.
+    console.error("[chat] AI response failed schema validation", {
+      model: modelUsed,
+      issues: result.error.issues.slice(0, 8).map((issue) => ({
+        path: issue.path.join(".") || "(root)",
+        message: issue.message,
+      })),
+    });
     throw new ApiError(
-      500,
-      "AI_PROVIDER_ERROR",
-      "The AI provider returned an unexpected format. Try again.",
+      502,
+      "AI_RESPONSE_INVALID",
+      `The model "${modelUsed}" returned JSON that does not match the expected format. Try again, or set OPENROUTER_MODEL to a stronger model.`,
     );
   }
   return result.data;
@@ -176,9 +188,9 @@ export async function sendChatMessage(
         }`,
       },
       ...history,
-    ]);
+    ], { model: input.model });
 
-    const raw = parseAiResult(clarifyAiSchema, data);
+    const raw = parseAiResult(clarifyAiSchema, data, modelUsed);
     const qnaPayload = normalizeQuestionsPayload(raw);
     const [assistantMessage] = await db
       .insert(projectMessages)
@@ -212,17 +224,27 @@ export async function sendChatMessage(
   const { data, modelUsed } = await requestOpenRouterJson([
     {
       role: "system",
-      content:
-        "You are a senior product planner for NgodingDenganAI. Produce an implementation-ready Product Requirements Document in Markdown. Return strict JSON only with keys: markdown (string), changeSummary (string), assistantMessage (string). The markdown MUST contain these seven top-level sections in this exact order: ## 1. Overview, ## 2. Requirements, ## 3. Core Features, ## 4. User Flow, ## 5. Architecture, ## 6. Database Schema, ## 7. Tech Stack. Be concrete, concise, and faithful to the user's idea and tech stack. For revisions, return the complete updated PRD (not a diff), a short changeSummary explaining what changed, and a friendly assistantMessage. Write in Bahasa Indonesia unless the user writes in another language.",
+      content: [
+        "You are a senior product planner for NgodingDenganAI. Produce a concrete, implementation-ready Product Requirements Document in Markdown for AI coding agents (no generic filler).",
+        "Return strict JSON only with keys: markdown (string), changeSummary (string), assistantMessage (string).",
+        "The markdown MUST contain these seven top-level sections in this exact order: ## 1. Overview, ## 2. Requirements, ## 3. Core Features, ## 4. User Flow, ## 5. Architecture, ## 6. Database Schema, ## 7. Tech Stack.",
+        "Section rules:",
+        "- ## 2. Requirements: Separate strictly into three subsections: Fungsional, Non-fungsional (performance, security, and persistence only), and Di luar cakupan (versi awal) to prevent scope creep.",
+        "- ## 3. Core Features: Numbered features (3.1, 3.2, ...) with concrete inputs, validations, and CRUD actions — never vague one-liners.",
+        "- ## 4. User Flow: Numbered step-by-step scenarios (A., B., ...).",
+        "- ## 6. Database Schema: Format each table as a proper Markdown table (| Field | Tipe | Kegunaan |) with explicit PK/FK notes and relations.",
+        "- ## 7. Tech Stack: Lock ONE specific tech stack (respect project.techStack if provided; if project.techStack is empty, pick and lock ONE cohesive, modern, beginner-friendly tech stack best suited to rawIdea and justify the choice briefly). Never output 'X or Y' choices or unnecessary dual databases (e.g. PostgreSQL + MongoDB).",
+        "For revisions, return the complete updated PRD (not a diff), a short changeSummary explaining what changed, and a friendly assistantMessage. Write in Bahasa Indonesia unless the user writes in another language.",
+      ].join("\n"),
     },
     {
       role: "user",
-      content: `Project title: ${project.title}\nRaw idea: ${project.rawIdea}\nTech stack: ${project.techStack.join(", ") || "(not chosen yet)"}\n\n${prdContext}`,
+      content: `Project title: ${project.title}\nRaw idea: ${project.rawIdea}\nTech stack: ${project.techStack.join(", ") || "Biar AI yang pilih (empty — pick and lock ONE cohesive, modern, beginner-friendly stack best suited to rawIdea and justify briefly in ## 7. Tech Stack)"}\n\n${prdContext}`,
     },
     ...history,
-  ]);
+  ], { model: input.model });
 
-  const raw = parseAiResult(prdAiSchema, data);
+  const raw = parseAiResult(prdAiSchema, data, modelUsed);
   const isFirstVersion = !currentPrd;
   const changeSummary =
     raw.changeSummary?.trim() ||

@@ -1,3 +1,4 @@
+import type { AiModelId } from "@/lib/ai-models";
 import type {
   ChatRequest,
   ChatResult,
@@ -109,10 +110,16 @@ export async function sendChatMessage(projectId: string, input: ChatRequest) {
   );
 }
 
-export async function generateProjectTasks(projectId: string) {
+export async function generateProjectTasks(
+  projectId: string,
+  model?: AiModelId,
+) {
   return request<GenerateTasksResult>(
     `/api/projects/${encodeURIComponent(projectId)}/tasks/generate`,
-    { method: "POST" },
+    {
+      method: "POST",
+      ...(model ? { body: JSON.stringify({ model }) } : {}),
+    },
   );
 }
 
