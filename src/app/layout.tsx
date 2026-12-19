@@ -5,17 +5,18 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: `${siteConfig.name} — Your starting point`,
-    template: `%s | ${siteConfig.name}`,
+    default: "NgodingDenganAI — Rancang Aplikasi & Desain UI dengan AI",
+    template: "%s | NgodingDenganAI",
   },
-  description: siteConfig.description,
+  description:
+    "Ubah ide aplikasi menjadi PRD terstruktur, roadmap, tugas Kanban, dan desain UI dalam satu ruang kerja berbasis AI.",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="id">
       <body>
         <Providers>
           <a
