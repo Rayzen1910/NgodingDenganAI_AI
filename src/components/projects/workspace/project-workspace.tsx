@@ -674,7 +674,7 @@ export function ProjectWorkspace({
   );
 
   return (
-    <div className="-my-12 flex h-[calc(100vh-3.5rem)] flex-col sm:-my-16">
+    <div className="-my-12 flex h-[calc(100vh-3.5rem)] flex-col sm:-my-16 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
       {/* Slim 1-row header */}
       <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-2 backdrop-blur sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -723,7 +723,7 @@ export function ProjectWorkspace({
         </section>
       ) : (
         /* Split 2-pane workspace (PRD exists) */
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* Mobile pane switcher */}
           <div
             role="tablist"
@@ -754,16 +754,16 @@ export function ProjectWorkspace({
             </Button>
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(320px,36%)_1fr]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(320px,36%)_1fr]">
             {/* Left pane: chat */}
             <section
               aria-label="Obrolan proyek"
               className={cn(
-                "min-h-0 flex-col border-border lg:flex lg:border-r",
+                "min-h-0 flex-col border-border lg:flex lg:h-full lg:overflow-hidden lg:border-r",
                 mobilePane === "chat" ? "flex" : "hidden",
               )}
             >
-              <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 py-5">
+              <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-5">
                 {chatThreadContent}
               </div>
               <div className="shrink-0 border-t border-border/60 bg-background px-3 py-3">
@@ -775,7 +775,7 @@ export function ProjectWorkspace({
             <aside
               aria-label="Panel hasil proyek"
               className={cn(
-                "min-h-0 flex-col bg-background lg:flex",
+                "min-h-0 flex-col bg-background lg:flex lg:h-full lg:overflow-hidden",
                 mobilePane === "artifacts" ? "flex" : "hidden",
               )}
             >
@@ -855,7 +855,7 @@ export function ProjectWorkspace({
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
                 {taskNotice && (
                   <div
                     role="status"

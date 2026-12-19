@@ -300,15 +300,15 @@ export default function ContohPage() {
       </div>
 
       {/* Split 2-pane */}
-      <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(320px,36%)_1fr]">
+      <main className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[minmax(320px,36%)_1fr]">
         {/* Left pane: Read-only chat history */}
         <aside
           className={cn(
-            "flex min-h-0 flex-col border-r border-[#333537] bg-[#131314]",
+            "flex h-full min-h-0 flex-col overflow-hidden border-r border-[#333537] bg-[#131314]",
             mobilePane === "chat" ? "flex" : "hidden lg:flex",
           )}
         >
-          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
             {SAMPLE_PROJECT.messages.map((msg) => {
               const isUser = msg.role === "user";
               return (
@@ -350,7 +350,7 @@ export default function ContohPage() {
         {/* Right pane: 5 tabs */}
         <section
           className={cn(
-            "flex min-h-0 flex-col bg-[#131314]",
+            "flex h-full min-h-0 flex-col overflow-hidden bg-[#131314]",
             mobilePane === "result" ? "flex" : "hidden lg:flex",
           )}
         >
