@@ -37,8 +37,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         setError(
           signingUp
             ? result.error.message ||
-                "We couldn't create your account. Please try again."
-            : "We couldn't sign you in. Check your email and password and try again.",
+                "Akun gagal dibuat. Silakan coba lagi."
+            : "Gagal masuk. Periksa email dan kata sandimu, lalu coba lagi.",
         );
         return;
       }
@@ -46,7 +46,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       router.refresh();
     } catch {
       setError(
-        "We couldn't reach the server. Check your connection and try again.",
+        "Tidak dapat terhubung ke server. Periksa koneksimu dan coba lagi.",
       );
     } finally {
       setPending(false);
@@ -56,15 +56,15 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   return (
     <div className="w-full max-w-sm">
       <p className="mb-3 text-sm font-medium text-primary">
-        {signingUp ? "A place to begin" : "Good to see you"}
+        {signingUp ? "Mulai sekarang" : "Selamat datang kembali"}
       </p>
       <h1 className="text-3xl font-semibold tracking-tight">
-        {signingUp ? "Create your account" : "Welcome back"}
+        {signingUp ? "Buat akun baru" : "Masuk ke NgodingDenganAI"}
       </h1>
       <p className="mt-3 text-base leading-7 text-muted-foreground">
         {signingUp
-          ? "One small step. Then make this app your own."
-          : "Sign in to pick up where you left off."}
+          ? "Satu langkah singkat untuk mulai merancang proyekmu."
+          : "Masuk untuk membuka proyek & riwayatmu."}
       </p>
       <form
         onSubmit={onSubmit}
@@ -74,16 +74,16 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       >
         <fieldset disabled={pending} className="space-y-5">
           <legend className="sr-only">
-            {signingUp ? "Account details" : "Sign in details"}
+            {signingUp ? "Detail akun" : "Detail masuk"}
           </legend>
           {signingUp && (
             <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
+              <Label htmlFor="name">Nama</Label>
               <Input
                 id="name"
                 name="name"
                 autoComplete="name"
-                placeholder="Your name"
+                placeholder="Nama lengkapmu"
                 required
                 minLength={1}
                 maxLength={100}
@@ -98,13 +98,13 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder="nama@contoh.com"
               required
               maxLength={254}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">Kata sandi</Label>
             <Input
               id="password"
               name="password"
@@ -117,7 +117,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             />
             {signingUp && (
               <p id="password-hint" className="text-sm text-muted-foreground">
-                Use at least 8 characters.
+                Gunakan minimal 8 karakter.
               </p>
             )}
           </div>
@@ -138,21 +138,21 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               />
             ) : null}
             {pending
-              ? "Please wait…"
+              ? "Mohon tunggu…"
               : signingUp
-                ? "Create account"
-                : "Sign in"}
+                ? "Buat akun"
+                : "Masuk"}
             {!pending && <ArrowRight aria-hidden="true" />}
           </Button>
         </fieldset>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        {signingUp ? "Already have an account?" : "New here?"}{" "}
+        {signingUp ? "Sudah punya akun?" : "Belum punya akun?"}{" "}
         <Link
           className="rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           href={signingUp ? "/sign-in" : "/sign-up"}
         >
-          {signingUp ? "Sign in" : "Create an account"}
+          {signingUp ? "Masuk" : "Daftar"}
         </Link>
       </p>
     </div>

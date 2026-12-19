@@ -66,6 +66,22 @@ interface LandingComposerProps {
   firstName: string | null;
 }
 
+const DRAFT_PROMPT_KEY = "ndai_draft_prompt";
+const DRAFT_MODE_KEY = "ndai_draft_mode";
+
+const MODE_COPY: Record<Mode, { placeholder: string; helper: string }> = {
+  chat: {
+    placeholder:
+      "Ceritakan ide aplikasimu untuk jadi PRD, Roadmap, dan Tasks...",
+    helper: "Mode Chat menghasilkan PRD, Roadmap, dan Tasks.",
+  },
+  design: {
+    placeholder:
+      "Deskripsikan tampilan atau halaman UI yang ingin kamu buat...",
+    helper: "Mode Desain menghasilkan konsep dan struktur halaman UI.",
+  },
+};
+
 export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -73,6 +89,8 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
   const [prompt, setPrompt] = useState("");
 
   const trimmed = prompt.trim();
+  const isDisabled = !trimmed;
+  const modeCopy = MODE_COPY[mode];
   const dashboardHref = signedIn ? "/projects" : "/sign-in";
 
   function handleSelectIdea(ideaPrompt: string) {
@@ -82,21 +100,27 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
 
   function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault();
+    if (!trimmed) return;
+
     if (!signedIn) {
+      try {
+        sessionStorage.setItem(DRAFT_PROMPT_KEY, trimmed);
+        sessionStorage.setItem(DRAFT_MODE_KEY, mode);
+      } catch {
+        // Ignore storage errors (e.g. restricted browsing context).
+      }
       router.push("/sign-up");
       return;
     }
 
     const params = new URLSearchParams();
     params.set("mode", mode);
-    if (trimmed) {
-      params.set("prompt", trimmed);
-    }
+    params.set("prompt", trimmed);
     router.push(`/projects?${params.toString()}`);
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey || !e.shiftKey)) {
       e.preventDefault();
       handleSubmit();
     }
@@ -105,15 +129,20 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
   return (
     <div className="flex flex-1 flex-col justify-between gap-12 py-8 sm:gap-16 sm:py-12">
       <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center">
-        <div className="mb-6 flex items-center justify-center gap-2.5 text-center sm:mb-8">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-card text-foreground shadow-xs">
-            <Sparkles className="size-4" aria-hidden="true" />
-          </span>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            {signedIn && firstName
-              ? `Mau bikin apa, ${firstName}?`
-              : "Mau bikin apa hari ini?"}
-          </h1>
+        <div className="mb-6 flex flex-col items-center gap-2 text-center sm:mb-8">
+          <div className="flex items-center justify-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-card text-foreground shadow-xs">
+              <Sparkles className="size-4" aria-hidden="true" />
+            </span>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              {signedIn && firstName
+                ? `Mau bikin apa, ${firstName}?`
+                : "Mau bikin apa hari ini?"}
+            </h1>
+          </div>
+          <p className="max-w-xl text-sm text-muted-foreground sm:text-base">
+            Ubah satu ide singkat jadi PRD, Roadmap, Tasks, dan Desain UI.
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="w-full">
@@ -176,14 +205,26 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={4}
-              placeholder="Tanya apa saja, atau ceritakan ide aplikasimu..."
+              placeholder={modeCopy.placeholder}
               className="w-full resize-none bg-transparent text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-base"
             />
-            <div className="mt-2 flex items-center justify-end">
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                {modeCopy.helper}{" "}
+                <span className="hidden sm:inline">
+                  Tekan Ctrl/Cmd+Enter untuk kirim.
+                </span>
+              </p>
               <button
                 type="submit"
+                disabled={isDisabled}
                 aria-label="Kirim prompt"
-                className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={cn(
+                  "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  isDisabled
+                    ? "cursor-not-allowed bg-muted text-muted-foreground"
+                    : "bg-primary text-primary-foreground hover:opacity-90",
+                )}
               >
                 <ArrowUp className="size-4" aria-hidden="true" />
               </button>
@@ -198,6 +239,9 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
           >
             <FolderKanban className="size-3.5" aria-hidden="true" />
             Buka dashboard proyek
+            {!signedIn && (
+              <span className="text-[11px] opacity-75">(perlu masuk)</span>
+            )}
           </Link>
           <span aria-hidden="true" className="text-border">
             •
@@ -208,6 +252,9 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
           >
             <History className="size-3.5" aria-hidden="true" />
             Lihat riwayat
+            {!signedIn && (
+              <span className="text-[11px] opacity-75">(perlu masuk)</span>
+            )}
           </Link>
         </div>
       </section>
@@ -224,10 +271,13 @@ export function LandingComposer({ signedIn, firstName }: LandingComposerProps) {
             Mulai dari ide yang sudah jadi
           </h2>
           <Link
-            href="/projects"
+            href={dashboardHref}
             className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline sm:text-sm"
           >
             Lihat semua
+            {!signedIn && (
+              <span className="ml-1 font-normal opacity-75">(perlu masuk)</span>
+            )}
           </Link>
         </div>
 

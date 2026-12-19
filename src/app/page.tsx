@@ -54,6 +54,32 @@ export default async function Home() {
       >
         <LandingComposer signedIn={signedIn} firstName={firstName} />
       </main>
+
+      <footer className="border-t border-border/60">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs text-muted-foreground sm:px-8">
+          <span>© NgodingDenganAI</span>
+          <nav className="flex items-center gap-4">
+            <Link
+              href="/sign-in"
+              className="transition-colors hover:text-foreground"
+            >
+              Masuk
+            </Link>
+            <Link
+              href="/sign-up"
+              className="transition-colors hover:text-foreground"
+            >
+              Daftar
+            </Link>
+            <Link
+              href="/projects"
+              className="transition-colors hover:text-foreground"
+            >
+              Mulai Proyek
+            </Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }
