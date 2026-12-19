@@ -95,8 +95,13 @@ export function ProjectWorkspace({
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [handoffOpen, setHandoffOpen] = useState(false);
 
+  const [designCount, setDesignCount] = useState(0);
+  const [generatingDesign, setGeneratingDesign] = useState(false);
+  const [designError, setDesignError] = useState<string | null>(null);
+
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const autoSentPromptRef = useRef(false);
+  const autoDesignStartedRef = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -149,6 +154,19 @@ export function ProjectWorkspace({
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
+      });
+    fetch(`/api/projects/${encodeURIComponent(projectId)}/designs`, {
+      cache: "no-store",
+      credentials: "same-origin",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { data?: unknown[] } | null) => {
+        if (!cancelled && Array.isArray(json?.data)) {
+          setDesignCount(json.data.length);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: ignore initial design count fetch errors.
       });
     return () => {
       cancelled = true;
@@ -269,6 +287,40 @@ export function ProjectWorkspace({
     setActiveTab(tab);
   }
 
+  const triggerAutoDesign = useCallback(
+    async (projectTitle: string) => {
+      if (autoDesignStartedRef.current || generatingDesign) return;
+      autoDesignStartedRef.current = true;
+      setGeneratingDesign(true);
+      setDesignError(null);
+      try {
+        const res = await fetch(
+          `/api/projects/${encodeURIComponent(projectId)}/designs`,
+          {
+            method: "POST",
+            cache: "no-store",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: "Landing Page",
+              prompt: `Buat desain UI awal yang bersih dan modern untuk ${projectTitle || "aplikasi ini"} sesuai PRD dan daftar task.`,
+              viewport: "desktop",
+            }),
+          },
+        );
+        if (!res.ok) {
+          throw new Error("DESIGN_FAILED");
+        }
+        setDesignCount((prev) => Math.max(prev, 1));
+      } catch {
+        setDesignError("Buka tab Desain untuk coba lagi");
+      } finally {
+        setGeneratingDesign(false);
+      }
+    },
+    [generatingDesign, projectId],
+  );
+
   async function handleGenerateTasks() {
     if (generatingTasks) return;
     setGeneratingTasks(true);
@@ -291,6 +343,13 @@ export function ProjectWorkspace({
       setTaskNotice(
         `${result.tasks.length} task berhasil dibuat dan dikelompokkan per fase.`,
       );
+      if (
+        designCount === 0 &&
+        !autoDesignStartedRef.current &&
+        !generatingDesign
+      ) {
+        void triggerAutoDesign(project?.title?.trim() || "Proyek Baru");
+      }
     } catch (err) {
       if (isAiNotConfigured(err)) {
         setAiMissing(true);
@@ -822,8 +881,15 @@ export function ProjectWorkspace({
                   </Button>
                   <Button variant="ghost" size="xs" asChild>
                     <Link href={`/projects/${projectId}/design`}>
-                      <Palette className="size-3.5" aria-hidden="true" />
-                      Desain
+                      {generatingDesign ? (
+                        <Loader2
+                          className="size-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Palette className="size-3.5" aria-hidden="true" />
+                      )}
+                      {generatingDesign ? "Membuat desain..." : "Desain"}
                     </Link>
                   </Button>
                 </nav>
@@ -881,13 +947,41 @@ export function ProjectWorkspace({
                   </div>
                 )}
 
+                {generatingDesign && (
+                  <div
+                    role="status"
+                    className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground"
+                  >
+                    <Loader2
+                      className="size-3.5 shrink-0 animate-spin text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>Membuat desain...</span>
+                  </div>
+                )}
+                {designError && !generatingDesign && (
+                  <div
+                    role="status"
+                    className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
+                  >
+                    <span>
+                      Desain awal gagal dibuat.{" "}
+                      <Link
+                        href={`/projects/${projectId}/design`}
+                        className="font-medium underline underline-offset-2 hover:text-amber-50"
+                      >
+                        {designError}
+                      </Link>
+                    </span>
+                  </div>
+                )}
                 {activeTab === "ringkasan" && (
                   <WorkspaceOverview
                     projectTitle={project.title?.trim() || "Proyek Baru"}
                     prdContent={activePrd?.markdown ?? null}
                     prdVersion={activePrd?.version ?? 1}
                     tasks={tasks}
-                    designCount={0}
+                    designCount={designCount}
                     onSelectTab={handleOverviewSelectTab}
                   />
                 )}
