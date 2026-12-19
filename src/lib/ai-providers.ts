@@ -79,6 +79,32 @@ export function resolveAiProviderChain(
     }
   }
 
+  const inferwayKey = process.env.INFERWAY_API_KEY?.trim();
+  if (inferwayKey) {
+    const primary =
+      process.env.INFERWAY_MODEL?.trim() || "qwen/qwen4-35b-a3b-uncensored";
+    const fallback = "inferway/qwen3.8-27b-uncensored";
+    const models = primary === fallback ? [primary] : [primary, fallback];
+    for (const model of models) {
+      chain.push({
+        provider: "inferway",
+        baseUrl: "https://api.inferway.ai/v1",
+        apiKey: inferwayKey,
+        model,
+      });
+    }
+  }
+
+  const malibuKey = process.env.MALIBU_API_KEY?.trim();
+  if (malibuKey) {
+    chain.push({
+      provider: "malibu",
+      baseUrl: "https://api.malibu.tech/v1",
+      apiKey: malibuKey,
+      model: process.env.MALIBU_MODEL?.trim() || "glm-5.3-flash-uncensored",
+    });
+  }
+
   const customBase = process.env.CUSTOM_AI_BASE_URL?.trim();
   const customKey = process.env.CUSTOM_AI_API_KEY?.trim();
   const customModel = process.env.CUSTOM_AI_MODEL?.trim();

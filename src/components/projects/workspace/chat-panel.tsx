@@ -188,13 +188,41 @@ export function ChatPanel({
                   </span>
                 )}
                 {questions && questions.questions.length > 0 && (
-                  <div className="w-full max-w-[96%]">
+                  <div className="w-full max-w-[96%] space-y-2">
                     <QnaCard
                       payload={questions}
                       active={isQuestionsActive(index)}
                       sending={pending}
                       onSubmit={(answers) => onRunChat({ answers })}
                     />
+                    {isQuestionsActive(index) && (
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={pending}
+                          onClick={() =>
+                            void onRunChat({
+                              action: "generate_prd",
+                              message:
+                                "Pilihkan semua opsi terbaik secara otomatis oleh AI dan langsung susun PRD, Roadmap, dan Tasks.",
+                              answers: { _mode: "auto_decide" },
+                            })
+                          }
+                        >
+                          {pending ? (
+                            <Loader2
+                              className="animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Sparkles aria-hidden="true" />
+                          )}
+                          Pilihkan Semua oleh AI
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

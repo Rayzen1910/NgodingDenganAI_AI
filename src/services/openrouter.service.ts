@@ -249,6 +249,7 @@ async function requestSingleTargetJson(
 
     let payload: {
       model?: unknown;
+      error?: unknown;
       choices?: Array<{
         finish_reason?: unknown;
         message?: { content?: unknown };
@@ -270,6 +271,30 @@ async function requestSingleTargetJson(
           502,
           "AI_RESPONSE_UNREADABLE",
           `${provider} returned a response the app could not read. Try again.`,
+        ),
+      };
+    }
+
+    if (payload.error != null) {
+      const errorText =
+        typeof payload.error === "string"
+          ? payload.error
+          : JSON.stringify(payload.error);
+      console.error(`[ai:${provider}] 200 response contained error`, {
+        model,
+        status: response.status,
+        attempt,
+        jsonMode: useJsonMode,
+        lateCommit: response.headers.get("x-inferway-late-commit"),
+        error: sanitizeForLog(errorText, apiKey),
+      });
+      return {
+        ok: false,
+        retryable: true,
+        error: new ApiError(
+          502,
+          "AI_PROVIDER_ERROR",
+          `${provider} returned an error in the response body. Try again.`,
         ),
       };
     }

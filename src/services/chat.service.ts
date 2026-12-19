@@ -71,8 +71,11 @@ function parseAiResult<T>(
 function formatUserContent(input: ChatRequestInput) {
   const parts: string[] = [];
   if (input.message?.trim()) parts.push(input.message.trim());
-  if (input.answers && Object.keys(input.answers).length) {
-    const lines = Object.entries(input.answers).map(([questionId, answer]) => {
+  const answerEntries = input.answers
+    ? Object.entries(input.answers).filter(([key]) => key !== "_mode")
+    : [];
+  if (answerEntries.length) {
+    const lines = answerEntries.map(([questionId, answer]) => {
       const text = Array.isArray(answer) ? answer.join(", ") : answer;
       return `- ${questionId}: ${text}`;
     });
@@ -217,9 +220,14 @@ export async function sendChatMessage(
     };
   }
 
-  const prdContext = currentPrd
-    ? `Current PRD (version ${currentPrd.version}):\n---\n${currentPrd.markdown}\n---\nRevise it based on the latest user request in the conversation.`
-    : "Create version 1 of the PRD from the project idea and clarification conversation.";
+  const isAutoDecide =
+    !Array.isArray(input.answers?._mode) &&
+    input.answers?._mode === "auto_decide";
+  const prdContext = isAutoDecide
+    ? "AUTO-DECIDE MODE: The user asked AI to pick every remaining unanswered decision automatically. Choose ONE cohesive, opinionated default for each remaining choice (single tech stack, core MVP features, database schema, explicit Out-of-Scope). Do NOT ask any more follow-up questions. Immediately generate version 1 of the complete PRD plus a concise Roadmap and Tasks breakdown inside the Markdown, and put a short bulleted summary of all picked defaults in assistantMessage so the user can review or revise later."
+    : currentPrd
+      ? `Current PRD (version ${currentPrd.version}):\n---\n${currentPrd.markdown}\n---\nRevise it based on the latest user request in the conversation.`
+      : "Create version 1 of the PRD from the project idea and clarification conversation.";
 
   const { data, modelUsed } = await requestOpenRouterJson([
     {
@@ -239,6 +247,11 @@ export async function sendChatMessage(
         "- Match platform realities: specify required OS permissions (e.g., POST_NOTIFICATIONS / SCHEDULE_EXACT_ALARM on Android 12+), avoid impossible background-UI claims (e.g., no Toast from WorkManager), and pair key storage (EncryptedSharedPreferences) with actual DB encryption (SQLCipher) when claiming encrypted SQLite.",
         "- Prefer derived SQL queries (COUNT(*)) over redundant mutable summary tables unless caching is explicitly justified, and use current stable stack versions (avoid legacy major versions).",
         "For revisions, return the complete updated PRD (not a diff), a short changeSummary explaining what changed, and a friendly assistantMessage. Write in Bahasa Indonesia unless the user writes in another language.",
+        ...(isAutoDecide
+          ? [
+              "AUTO-DECIDE OVERRIDE: The user clicked 'Pilihkan Semua oleh AI'. You MUST lock one opinionated default for every remaining unanswered choice (single tech stack, MVP features, DB schema, explicit Out-of-Scope). Do NOT ask follow-up questions. Append concise Roadmap (tahapan/milestone) and Tasks (daftar tugas konkret) sections after ## 7. Tech Stack. In assistantMessage, write a brief bulleted summary of the defaults you picked (Tech Stack, Fitur MVP, Skema DB, Out-of-Scope) so the user can review or revise later.",
+            ]
+          : []),
       ].join("\n"),
     },
     {
